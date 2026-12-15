@@ -298,21 +298,25 @@ function customNow() {
   return {...m, dir, sameAsIng, narrow};
 }
 const recentTopic = topic => recentRecs().filter(x => x.topic && norm(x.topic) === norm(topic)).length;
+const SUPP_TOPIC_RE = /保健品|保健食品|維他命|維生素|魚油|益生菌|葉黃素|膠原蛋白|B群|瑪卡|UC-?II|葡萄糖胺|蔓越莓|苦瓜胜肽|酵素|NMN|推銷/;
 function updateTopicInfo() {
   const el = $('topic-info'); const C = ready ? customNow() : null;
   if (!C) { el.textContent = ''; el.className = 'topic-info'; return }
   const own = D.types.find(x => x.brand === '自家品項');
   const msg = [];
+  const hasPureInPlan = (mode === 'mix' ? Object.entries(mix).filter(([, v]) => +v > 0).map(([k]) => k) : [tab]).some(t => isPureHealthType(t));
   if (C.product) msg.push(`對到自家品項「${C.product}」：這批會寫成${own ? own.name : '自家品項'}文（正文約 2 成提到、其餘在推文推）`);
-  else if (C.ing && C.narrow) msg.push(`對到成分「${C.ing}」，主題比較具體：只抽能搭配任何主題的情境，不配痛點`);
+  else if (C.ing && C.narrow) msg.push(`對到成分「${C.ing}」，主題比較具體：直接圍繞自訂主題發揮，不抽無關具體情境、不配痛點`);
   else if (C.ing) msg.push(`對到成分「${C.ing}」：痛點和比較對象照參數池配`);
-  else if (C.topic) msg.push('參數池沒有這個主題：當成自由主題，不配痛點，只抽能搭配任何主題的情境');
+  else if (C.topic) msg.push('自訂主題：以自訂主題本身為主軸，不抽無關的具體生活情境、不配痛點');
   msg.push(C.dir ? '有填方向：不抽情境，每篇都照這個方向寫' : '每篇會換一個切入角度');
   if (mode === 'mix') msg.push('今日配比模式下，整批都會用這個主題');
+  if (hasPureInPlan && C.topic && SUPP_TOPIC_RE.test(C.topic + C.dir)) msg.push('注意：目前包含「空包／閒聊」純養生類型，若要聊保健品議題建議改用「品牌釣魚」或「營養師輕食」');
   if (C.topic && TREAT_RE.test(C.topic + C.dir)) msg.push('提醒：保健品文不能寫療效，指令會要 AI 只講自己的感受跟一般營養常識');
   const n = C.topic ? recentTopic(C.topic) : 0;
   if (n) msg.push(`最近 ${windowDays} 天已經寫過這個主題 ${n} 篇`);
-  el.textContent = msg.join('。'); el.className = 'topic-info' + (n || TREAT_RE.test(C.topic + C.dir) ? ' warn' : '');
+  const isWarn = !!(n || TREAT_RE.test(C.topic + C.dir) || (hasPureInPlan && C.topic && SUPP_TOPIC_RE.test(C.topic + C.dir)));
+  el.textContent = msg.join('。'); el.className = 'topic-info' + (isWarn ? ' warn' : '');
 }
 
 /* ================= 抽籤 ================= */
@@ -361,6 +365,10 @@ function roll(t, used, custom) {
   // 1 標籤
   const fTag = fixed('f-tag', t), fScene = fixed('f-scene', t);
   if (C && C.dir) r.scene = {name: '自訂方向', dir: C.dir, desc: C.dir, types: null, tags: TAGS.slice(), ing: C.free ? '不要' : '要', pain: C.free ? '不要' : '可', neg: false, custom: true};
+  else if (C && C.topic && !C.ing && !C.product && !fScene) {
+    // 自由自訂主題且未填方向：直接以自訂主題為主軸，避免抽到分泌物、居家小物等無關具體情境
+    r.scene = {name: '自訂主題切角', dir: C.topic, desc: `圍繞「${C.topic}」分享觀察、看法或提問，不要硬套其他不相干的身體部位或生活小物情境`, types: null, tags: TAGS.slice(), ing: '不要', pain: '不要', neg: false, custom: true};
+  }
   else if (fScene) r.scene = D.scenes.find(s => s.name === fScene);
   let tags = TAGS.filter(g => T.tagW[g] > 0 && eligible(g).length);
   if (!tags.length) tags = TAGS.filter(g => scenesFor(t, g).length);
@@ -487,30 +495,59 @@ function roll(t, used, custom) {
   if (r.push) {
     r.cBoo = Math.random() < .08 ? 1 : 0; r.cNeu = pick([0, 1, 1, 1, 2]); r.cPush = 10 - r.cBoo - r.cNeu;
     r.wave1 = wpick([4, 5, 6, 7], x => ({4: 12, 5: 42, 6: 36, 7: 10})[x]);
-    const ST = [
-      {k: 'self', w: 18, d: r.share ? '講自己也吃過類似的東西，感受跟發文者一樣或不一樣' : '講自己吃過的一個具體感受'},
-      {k: 'tip', w: 14, d: '補一個正確的小知識，例如怎麼吃、飯前飯後、要吃多久'},
-      {k: 'life', w: 12, d: '提醒作息或飲食也很重要，講一個具體的習慣'},
+    const PURE_ST = [
+      {k: 'life', w: 20, d: '分享自己平常的作息或飲食習慣，講一個具體做法'},
+      {k: 'self', w: 18, d: '講自己遇過類似狀況的生活經驗或體感'},
+      {k: 'short', w: 15, d: '很短地講一句自己的生活觀察或結論'},
+      {k: 'follow', w: 12, d: '接前一則推文的話，補一句自己的看法'},
+      {k: 'joke', w: 10, d: '開個小玩笑或輕鬆吐槽一下生活習慣'},
+      {k: 'doctor', w: 10, d: '提醒不舒服或狀況持續的話可以去給醫生看，一句帶過'},
+      {k: 'habit_neg', w: 8, d: '講自己以前某個習慣沒做好或太晚改的經驗'},
+      {k: 'ask_detail', w: 7, d: '問發文者一個跟這篇話題相關的具體細節，用問句'},
+    ];
+    const SUPP_ST = [
+      {k: 'self', w: 16, d: r.share ? '講自己也吃過類似的東西，感受跟發文者一樣或不一樣' : '講自己吃過的一個具體感受'},
+      {k: 'tip', w: 13, d: '補一個實用的吃法提醒，例如飯前飯後或要持續觀察'},
+      {k: 'life', w: 14, d: '提醒作息或飲食也很重要，講一個具體的習慣'},
       {k: 'short', w: 12, d: '很短地講一個自己的結論'},
-      {k: 'follow', w: 9, d: '接前一則推文的話，補一句自己的看法'},
-      {k: 'price', w: 7, d: '講一個價格、通路或一天要吃幾顆'},
-      {k: 'joke', w: 6, d: '開個小玩笑或吐槽一下'},
-      {k: 'doctor', w: r.pain ? 5 : 0, d: '提醒狀況嚴重的話先去檢查或看醫生，一句帶過'},
-      {k: 'doubt', w: 5, d: '懷疑保健品到底有沒有用，講出理由'},
-      {k: 'neg', w: 4, d: '講自己吃過覺得沒感覺或不合適的經驗'},
+      {k: 'follow', w: 10, d: '接前一則推文的話，補一句自己的看法'},
+      {k: 'price', w: 8, d: '講一個價格、包裝或日常花費的考量'},
+      {k: 'joke', w: 7, d: '開個小玩笑或輕鬆吐槽一下'},
+      {k: 'doctor', w: r.pain ? 6 : 3, d: '提醒狀況嚴重的話先去檢查或看醫生，一句帶過'},
+      {k: 'doubt', w: 5, d: '從花費或實際體感角度提出疑問，不要像衛教'},
+      {k: 'neg', w: 5, d: '講自己吃過覺得沒感覺或不合適的經驗'},
     ].filter(s => s.w > 0);
-    const BOO = ['doubt', 'neg', 'joke'];
+    const ST = r.pureHealth ? PURE_ST : SUPP_ST;
+    const BOO = r.pureHealth ? ['habit_neg', 'joke'] : ['doubt', 'neg', 'joke'];
+    const NEU_KEYS = r.pureHealth ? ['life', 'short', 'doctor', 'habit_neg'] : ['tip', 'life', 'price', 'short', 'doctor'];
     const slots = [...Array(r.cBoo).fill('噓|'), ...Array(r.cNeu).fill('→|'), ...Array(r.cPush).fill('推|')];
     for (let i = slots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [slots[i], slots[j]] = [slots[j], slots[i]] }
-    const cnt = {}; let prev = '';
-    const askAt = Math.random() < .3 ? rint(2, 9) : -1;
+    const cnt = {}; const usedDesc = new Set(); let prev = '';
+    const askAt = !r.pureHealth && Math.random() < .25 ? rint(2, 9) : -1;
     r.cPlan = slots.map((pf, i) => {
-      if (i === askAt && pf !== '噓|') { prev = 'ask'; return {pf, d: '問發文者一個具體細節，用問句'} }
-      let pool = ST.filter(s => (cnt[s.k] || 0) < (['self', 'tip'].includes(s.k) ? 2 : 1) && s.k !== prev && (i > 0 || s.k !== 'follow'));
-      if (pf === '噓|') { pool = pool.filter(s => BOO.includes(s.k)); if (!pool.length) pool = ST.filter(s => BOO.includes(s.k)) }
-      if (pf === '→|') { pool = pool.filter(s => ['tip', 'life', 'price', 'short', 'doctor'].includes(s.k)); if (!pool.length) pool = ST.filter(s => s.k === 'tip') }
+      if (i === askAt && pf !== '噓|') {
+        const d = '問發文者一個具體細節，用問句';
+        if (!usedDesc.has(d)) { prev = 'ask'; usedDesc.add(d); return {pf, d} }
+      }
+      const maxPerKey = k => (k === 'self' && !r.pureHealth) ? 1 : 1;
+      let pool = ST.filter(s => (cnt[s.k] || 0) < maxPerKey(s.k) && !usedDesc.has(s.d) && s.k !== prev && (i > 0 || s.k !== 'follow'));
+      if (pf === '噓|') {
+        const bPool = pool.filter(s => BOO.includes(s.k));
+        pool = bPool.length ? bPool : ST.filter(s => BOO.includes(s.k) && !usedDesc.has(s.d));
+        if (!pool.length) pool = ST.filter(s => BOO.includes(s.k));
+      }
+      if (pf === '→|') {
+        const nPool = pool.filter(s => NEU_KEYS.includes(s.k));
+        pool = nPool.length ? nPool : ST.filter(s => NEU_KEYS.includes(s.k) && !usedDesc.has(s.d));
+        if (!pool.length) pool = ST.filter(s => NEU_KEYS.includes(s.k));
+      }
+      if (!pool.length) pool = ST.filter(s => !usedDesc.has(s.d));
       if (!pool.length) pool = ST;
-      const s = wpick(pool, x => x.w); cnt[s.k] = (cnt[s.k] || 0) + 1; prev = s.k; return {pf, d: s.d};
+      const s = wpick(pool, x => x.w);
+      cnt[s.k] = (cnt[s.k] || 0) + 1;
+      usedDesc.add(s.d);
+      prev = s.k;
+      return {pf, d: s.d};
     });
     // 品牌推文：放在推| 的位置，不放第一則
     const free = r.cPlan.map((c, i) => i).filter(i => i >= 1 && r.cPlan[i].pf === '推|' && !/問句/.test(r.cPlan[i].d));
@@ -765,6 +802,26 @@ function draw() {
   });
   drawProgress();
 }
+function copyAll() {
+  if (!cards.length) return;
+  const allText = cards.map((c, i) => `=== #${String(i + 1).padStart(2, '0')} ${c.type} ===\n${c.text}`).join('\n\n');
+  const elMsg = $('copy-all-msg');
+  const markAll = () => {
+    const now = Date.now();
+    cards.forEach(c => { if (!c.copiedAt) c.copiedAt = now; log(c); });
+    saveCards();
+    if (elMsg) { elMsg.textContent = `已複製全部 ${cards.length} 篇指令`; setTimeout(() => { elMsg.textContent = ''; draw() }, 1200); }
+    else draw();
+  };
+  try {
+    navigator.clipboard.writeText(allText).then(markAll, () => {
+      const ta = document.createElement('textarea'); ta.value = allText; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); markAll(); } catch (e) {}
+      document.body.removeChild(ta);
+    });
+  } catch (e) {}
+}
+
 function copy(c, msg, el) {
   const markDone = () => { if (!c.copiedAt) c.copiedAt = Date.now(); log(c); saveCards() };
   const ok = () => { msg.textContent = '已複製'; markDone(); setTimeout(draw, 700) };
@@ -838,6 +895,7 @@ function init() {
   $('form').addEventListener('submit', e => { e.preventDefault(); generate() });
   $('regen').onclick = generate;
   $('clearpin').onclick = () => { cards.forEach(c => c.pinned = false); draw(); saveCards() };
+  if ($('copy-all')) $('copy-all').onclick = copyAll;
   $('reset').onclick = () => { document.querySelectorAll('#adv select').forEach(s => { s.value = R; s.classList.remove('fixed') }); updateBadge() };
   $('reset-go').onclick = resetRecords;
   { const tst = $('f-test'); try { tst.checked = sessionStorage.getItem(KEY + 'test') === '1' } catch (e) {}
