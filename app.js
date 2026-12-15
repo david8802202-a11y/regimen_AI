@@ -626,7 +626,7 @@ function promptText(r) {
   const S = r.scene; const L = [];
   const own = D.ownBrands.filter(Boolean);
   L.push(`你是台灣 PTT 養生板（Regimen）的板友，照下面的主題發一篇文${r.push ? '，再寫底下的推文' : ''}。`);
-  L.push('整篇放在一個 ``` 程式碼區塊裡輸出，保留所有換行和空行，區塊外不要加任何說明。');
+  L.push('整篇放在一個 ``` 程式碼區塊裡輸出，保留所有換行和空行，區塊外不要加任何說明；若同一則訊息一次收到多篇指令，請逐篇依序各自輸出獨立的 ``` 程式碼區塊。');
   L.push('這篇和這個對話裡之前寫過的任何文章都無關：不要沿用前面文章的開頭、格式、句型或推文寫法。');
   L.push('');
   L.push('【主題】');
@@ -804,13 +804,14 @@ function draw() {
 }
 function copyAll() {
   if (!cards.length) return;
-  const allText = cards.map((c, i) => `=== #${String(i + 1).padStart(2, '0')} ${c.type} ===\n${c.text}`).join('\n\n');
+  // 複製目前卡片清單中每一張卡片對應的完整指令文字，方便一次貼上生成多篇文案
+  const allText = cards.map((c, i) => `【第 ${i + 1} 篇｜${c.type}】\n${c.text}`).join('\n\n====================\n\n');
   const elMsg = $('copy-all-msg');
   const markAll = () => {
     const now = Date.now();
     cards.forEach(c => { if (!c.copiedAt) c.copiedAt = now; log(c); });
     saveCards();
-    if (elMsg) { elMsg.textContent = `已複製全部 ${cards.length} 篇指令`; setTimeout(() => { elMsg.textContent = ''; draw() }, 1200); }
+    if (elMsg) { elMsg.textContent = `已複製全部 ${cards.length} 篇指令（可直接貼上一次生成）`; setTimeout(() => { elMsg.textContent = ''; draw() }, 1800); }
     else draw();
   };
   try {
