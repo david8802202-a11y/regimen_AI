@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>養生板開題指令產生器</title>
+<style>
+:root{
+  --bg:#0f1417;--panel:#172026;--panel2:#1d2830;--line:#2b3a44;--fg:#e8eef1;--muted:#93a5ae;
+  --accent:#6cc4a1;--accent-ink:#0d2a20;--warn:#e7b45a;--warn-soft:rgba(231,180,90,.10);--ok:#6cc4a1;--danger:#e07a6a;
+  --f-body:"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  --f-mono:Consolas,Menlo,ui-monospace,"Microsoft JhengHei","PingFang TC",monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body)}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{margin:0;font-size:22px}
+h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:4px}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a{color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:13px;background:var(--panel)}
+.main{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.sec{display:flex;flex-direction:column;gap:8px}
+h2{margin:0;font-size:13px;color:var(--muted);font-weight:600}
+h3{margin:4px 0;font-size:13px;color:var(--fg)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--fg);padding:8px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{border:1px solid var(--line);background:var(--panel2);color:var(--fg);border-radius:999px;padding:5px 12px;font-size:14px}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.mix{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mix label{display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:14px}
+.mix input{width:56px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--fg);padding:6px 12px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:var(--accent-ink);border:0;font-weight:700;padding:12px;font-size:16px}
+button.ghost{background:transparent}
+button.small{padding:3px 10px;font-size:13px}
+button.copy-main{background:var(--accent);color:var(--accent-ink);border:0;font-weight:700}
+input[type=number],input[type=text],select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+input[type=number]{width:72px}
+select.fixed{border-color:var(--warn);background:var(--warn-soft)}
+textarea{resize:vertical}
+.row{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px}
+.row label{font-size:13px;color:var(--muted)}
+.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:6px;font-size:14px}
+.hint{color:var(--muted);font-size:12.5px}
+.note{color:var(--muted);font-size:13.5px;margin:0}
+details.adv>summary,details.hist>summary,details.pool-more>summary{cursor:pointer;font-weight:700;font-size:14px}
+.adv-body{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.badge{background:var(--warn);color:#2a1e05;border-radius:999px;padding:0 8px;font-size:12px;margin-left:6px}
+.out{display:flex;flex-direction:column;gap:12px;min-width:0}
+.outbar{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pool,.hist{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.pool-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pool-head .spacer{flex:1}
+.status{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line)}
+.status.ok{color:var(--ok);border-color:var(--ok)}
+.status.warn{color:var(--warn);border-color:var(--warn)}
+.pool-msg{margin:0;font-size:13px;color:var(--warn)}
+.pool-msg:empty{display:none}
+.pick-box{display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:12px;border:1px dashed var(--warn);border-radius:8px;background:var(--warn-soft)}
+.pick-box p{margin:0;font-size:13px}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 10px;display:flex;gap:6px;align-items:baseline;font-size:13px}
+.stat b{font-size:15px}
+.stat span{color:var(--muted)}
+details.warnbox{border:1px solid var(--warn);border-radius:8px;padding:8px 12px;background:var(--warn-soft)}
+details.warnbox>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--warn)}
+.warns{max-height:240px;overflow:auto;margin:8px 0 0;padding-left:20px;font-size:13px}
+.testbar{background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);border-radius:8px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.progress{font-size:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.progress .left{color:var(--warn)}
+.progress .pc.full{color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.card.new{animation:pop .35s ease-out}
+@keyframes pop{from{transform:translateY(4px);opacity:.4}to{transform:none;opacity:1}}
+.card.pinned{border-color:var(--accent)}
+.card.done{opacity:.72}
+.card-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.no{color:var(--muted);font-family:var(--f-mono);font-size:13px}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:13px}
+.chip.cat{border-color:var(--accent);color:var(--accent)}
+.chip.tag{font-family:var(--f-mono)}
+.chip.own{border-color:var(--warn);color:var(--warn)}
+.chip.donechip{background:var(--ok);color:var(--accent-ink);border:0}
+.card-tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+.copied{font-size:12.5px;color:var(--ok)}
+.card-sub{color:var(--muted);font-size:13px}
+details.prompt>summary{cursor:pointer;font-size:13px;color:var(--muted)}
+pre.term{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:13px/1.65 var(--f-mono);max-height:420px;overflow:auto;margin:8px 0 0}
+pre.term .k{color:var(--accent);font-weight:700}
+pre.term .d{color:var(--warn)}
+.hist-list{display:flex;flex-direction:column;gap:4px;max-height:360px;overflow:auto}
+.hist-item{display:grid;grid-template-columns:90px 1fr auto;gap:8px;align-items:center;font-size:13px;border-bottom:1px solid var(--line);padding:4px 0}
+.hist-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-item time{color:var(--muted);font-family:var(--f-mono)}
+.topic-sec{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel2)}
+.topic-info{margin:0;font-size:12.5px;color:var(--accent)}
+.topic-info:empty{display:none}
+.topic-info.warn{color:var(--warn)}
+.chip.topic{border-color:var(--accent);background:rgba(108,196,161,.12)}
+.reset-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>養生板開題指令產生器<small>產生指令後複製，貼到自己的 ChatGPT、Claude 或 Gemini；每篇開一個新對話。本頁不呼叫任何 API。</small></h1>
+    <div class="links">
+      <a href="https://chatgpt.com/" target="_blank" rel="noopener">開 ChatGPT</a>
+      <a href="https://claude.ai/new" target="_blank" rel="noopener">開 Claude</a>
+      <a href="https://gemini.google.com/app" target="_blank" rel="noopener">開 Gemini</a>
+    </div>
+  </header>
+
+  <div class="main">
+    <form class="panel" id="form" autocomplete="off">
+      <div class="sec">
+        <h2>產生方式</h2>
+        <div class="seg" role="group" aria-label="產生方式">
+          <button type="button" id="mode-single" aria-pressed="true">單一類型</button>
+          <button type="button" id="mode-mix" aria-pressed="false">今日配比</button>
+        </div>
+        <div id="single-box" class="sec">
+          <div class="tabs" role="tablist" id="tabs"></div>
+          <label class="check" for="f-count">篇數 <input type="number" id="f-count" min="1" max="10" value="3"></label>
+        </div>
+        <div id="mix-box" class="sec" hidden>
+          <div class="mix" id="mix"></div>
+          <div class="inline"><button type="button" class="ghost small" id="preset-daily">套用 Excel 的每日篇數</button></div>
+        </div>
+        <div class="row"><label for="f-month">月份</label><select id="f-month"></select></div>
+        <div class="row" title="控制「營養師輕食（自品）」正文直接提產品的比例，以及「品牌釣魚」推文帶出產品的比例">
+          <label for="f-prod-ratio">產品討論比</label>
+          <div class="inline" style="gap:6px">
+            <input type="range" id="f-prod-ratio" min="0" max="100" step="5" value="50" style="flex:1;accent-color:var(--accent)">
+            <span id="prod-ratio-val" style="font-family:var(--f-mono);font-size:13px;min-width:38px;text-align:right">50%</span>
+          </div>
+        </div>
+        <p class="hint" id="prod-ratio-hint" style="margin:0">調整自品（正文直提）與釣魚文（推文帶出）出現產品的比例；空包與閒聊固定 0%（純養生）。</p>
+      </div>
+
+      <div class="sec topic-sec">
+        <h2>自訂主題（選填）</h2>
+        <label class="hint" for="f-topic">想切入的保健品或健康主題。填了之後，這批每篇都繞著它寫，每篇換一個角度</label>
+        <input type="text" id="f-topic" placeholder="例：SPM 魚油、蜂膠 PAHs 污染、冬天手腳冰冷">
+        <label class="hint" for="f-dir">方向（選填，填了就不抽情境）</label>
+        <textarea id="f-dir" rows="2" placeholder="例：討論魚油會不會跟之前的毒油一樣有苯駢芘"></textarea>
+        <p class="topic-info" id="topic-info"></p>
+        <div class="inline"><button type="button" class="ghost small" id="topic-clear">清除自訂主題</button></div>
+      </div>
+
+      <div class="sec">
+        <h2>這批共同要求（選填）</h2>
+        <label class="hint" for="f-kw">必提關鍵字，逗號分隔</label>
+        <input type="text" id="f-kw" placeholder="例：SPM 魚油, 功效">
+        <label class="hint" for="f-note">補充要求（例如新聞網址、標題不帶品牌）</label>
+        <textarea id="f-note" rows="2" placeholder="例：轉這則新聞 https://… 講重點加一句感想"></textarea>
+      </div>
+
+      <label class="check" for="f-test"><input type="checkbox" id="f-test"> 測試模式：複製的指令不記進紀錄</label>
+      <button type="submit" class="primary" id="go">產生指令</button>
+
+      <details class="adv" id="adv">
+        <summary>進階設定 <span class="badge" id="fixed-badge" hidden></span></summary>
+        <div class="adv-body">
+          <p class="hint">黃框是手動指定的欄位。題目類欄位只在單一類型模式生效。<button type="button" class="ghost small" id="reset">全部改回隨機</button></p>
+          <h3>題目</h3>
+          <div class="row"><label for="f-tag">標籤</label><select id="f-tag"></select></div>
+          <div class="row"><label for="f-scene">情境</label><select id="f-scene"></select></div>
+          <div class="row"><label for="f-product">自家品項</label><select id="f-product"></select></div>
+          <div class="row"><label for="f-ing">成分</label><select id="f-ing"></select></div>
+          <div class="row"><label for="f-pain">痛點</label><select id="f-pain"></select></div>
+          <h3>寫法</h3>
+          <div class="row"><label for="f-tone">語氣</label><select id="f-tone"></select></div>
+          <div class="row"><label for="f-len">字數</label><select id="f-len"></select></div>
+          <label class="hint" for="f-ban">額外禁用詞（逗號分隔，只存在這台瀏覽器，會和 Excel 的禁用詞合併）</label>
+          <textarea id="f-ban" rows="2"></textarea>
+        </div>
+      </details>
+    </form>
+
+    <section class="out" aria-live="polite">
+      <div class="outbar">
+        <div class="inline">
+          <button type="button" class="ghost" id="regen">重抽未複製的</button>
+          <button type="button" class="ghost" id="clearpin">取消全部保留</button>
+        </div>
+      </div>
+      <p class="note"><b>每篇指令都要開一個新對話貼上。</b>同一個對話連續貼，AI 會越寫越像。喜歡的按「保留」；某一篇不滿意就按那篇的「重抽」，複製過的也可以重抽（會從紀錄移除）。</p>
+
+      <section class="pool" aria-label="參數池狀態">
+        <div class="pool-head">
+          <h2>參數池</h2>
+          <span class="status" id="pool-status">讀取中…</span>
+          <span class="hint" id="pool-time"></span>
+          <span class="spacer"></span>
+          <button type="button" class="ghost small" id="pool-pick">選擇 Excel 檔</button>
+          <button type="button" class="ghost small" id="pool-refresh">重新讀取</button>
+          <input type="file" id="pool-file" accept=".xlsx" hidden>
+        </div>
+        <p class="pool-msg" id="pool-msg"></p>
+        <div class="pick-box" id="pick-box" hidden>
+          <p>這個頁面需要同一個資料夾裡的「參數池.xlsx」。</p>
+          <button type="button" class="copy-main" id="pick-big">選擇 Excel 檔</button>
+        </div>
+        <div class="inline"><label class="check" for="f-win">抽籤時避開最近</label><select id="f-win" style="width:auto"><option value="7">7 天</option><option value="14">14 天</option><option value="30">30 天</option></select><span class="hint">用過的情境、成分、痛點、語氣（依類型計算）</span></div>
+        <div class="stats" id="pool-stats"></div>
+        <details class="warnbox" id="pool-warn-box" hidden>
+          <summary id="pool-warn-title"></summary>
+          <ul class="warns" id="pool-warns"></ul>
+        </details>
+      </section>
+
+      <div class="testbar" id="testbar" hidden>測試模式開啟中：這段期間複製的指令不會記進紀錄<button type="button" class="ghost small" id="test-off">關閉測試模式</button></div>
+      <div class="progress" id="progress" hidden></div>
+      <p class="note" id="cards-msg"></p>
+      <div id="cards"></div>
+
+      <details class="hist">
+        <summary id="hist-title">複製紀錄</summary>
+        <p class="hint">只存在這台瀏覽器。不小心複製但沒用到的，可以按「移除」。</p>
+        <div class="hist-list" id="hist-list"></div>
+        <div class="reset-box">
+          <select id="reset-range" style="width:auto"><option value="all">全部時間</option><option value="today">只清今天的</option></select>
+          <button type="button" class="ghost small" id="reset-go">清除本機紀錄</button>
+          <span class="hint" id="reset-msg"></span>
+        </div>
+      </details>
+    </section>
+  </div>
+</div>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
