@@ -804,15 +804,23 @@ function draw() {
 }
 function copyAll() {
   if (!cards.length) return;
-  // 複製目前卡片清單中每一張卡片對應的完整指令文字，方便一次貼上生成多篇文案
   const allText = cards.map((c, i) => `【第 ${i + 1} 篇｜${c.type}】\n${c.text}`).join('\n\n====================\n\n');
   const elMsg = $('copy-all-msg');
   const markAll = () => {
-    const now = Date.now();
-    cards.forEach(c => { if (!c.copiedAt) c.copiedAt = now; log(c); });
-    saveCards();
-    if (elMsg) { elMsg.textContent = `已複製全部 ${cards.length} 篇指令（可直接貼上一次生成）`; setTimeout(() => { elMsg.textContent = ''; draw() }, 1800); }
-    else draw();
+    // 觸發下方每張卡片的「複製指令」按鈕邏輯，同步標記已複製、寫入複製紀錄與更新狀態
+    const btns = document.querySelectorAll('#cards .card .card-tools button.copy-main, #cards .card .card-tools button.ghost.small:last-child');
+    if (btns.length === cards.length) {
+      btns.forEach(b => b.click());
+    } else {
+      const now = Date.now();
+      cards.forEach(c => { if (!c.copiedAt) c.copiedAt = now; log(c); });
+      saveCards();
+      draw();
+    }
+    if (elMsg) {
+      elMsg.textContent = `已複製全部 ${cards.length} 篇指令（並同步執行每篇複製）`;
+      setTimeout(() => { elMsg.textContent = ''; }, 1800);
+    }
   };
   try {
     navigator.clipboard.writeText(allText).then(markAll, () => {
